@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026元旦快乐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #660000 0%, #990000 50%, #CC0000 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        
+        #particleCanvas {
+            z-index: 1;
+        }
+        
+        #fireworksCanvas {
+            z-index: 2;
+        }
+
+        #rainCanvas {
+            z-index: 4;
+        }
+
+        .title {
+            position: absolute;
+            top: 10%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 3;
+            color: #FFD700;
+            font-size: 3rem;
+            font-weight: bold;
+            text-shadow: 0 0 20px #FFD700, 0 0 40px #FFA500;
+            animation: glow 2s ease-in-out infinite alternate;
+            transition: opacity 1s;
+        }
+
+        .title.hidden {
+            opacity: 0;
+        }
+        
+        @keyframes glow {
+            from {
+                text-shadow: 0 0 20px #FFD700, 0 0 40px #FFA500;
+            }
+            to {
+                text-shadow: 0 0 30px #FFD700, 0 0 60px #FFA500, 0 0 80px #FF6600;
+            }
+        }
+
+        .orientation-tip {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            color: #FFD700;
+            font-size: 1.5rem;
+            text-align: center;
+            padding: 20px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .orientation-tip.hidden {
+            display: none;
+        }
+
+        .orientation-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            animation: rotatePhone 2s ease-in-out infinite;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes rotatePhone {
+            0%, 100% {
+                transform: rotate(0deg);
+            }
+            25% {
+                transform: rotate(-15deg);
+            }
+            75% {
+                transform: rotate(15deg);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="orientation-tip" id="orientationTip">
+        <div class="orientation-icon">📱</div>
+        <p>手机端打开请旋转至横屏观看效果最佳</p>
+    </div>
+
+    <h1 class="title" id="mainTitle">2026元旦快乐</h1>
+    <canvas id="particleCanvas"></canvas>
+    <canvas id="fireworksCanvas"></canvas>
+    <canvas id="rainCanvas"></canvas>
+    
+    <script>
+        // 祝福语数组
+        const messages = [
+            "2026年祝你快快乐乐",
+            "祝你学业有成",
+            "祝你万事顺利",
+            "祝你大吉大利",
+            "祝你感情顺利",
+            "祝你在2026年一定要快乐呀！"
+        ];
+        
+        let currentMessageIndex = 0;
+        let particles = [];
+        let fireworks = [];
+        let currentParticles = [];
+        let blessingRain = [];
+        let isFinalPhase = false;
+        let switchInterval = null;
+        
+        // 画布设置
+        const particleCanvas = document.getElementById('particleCanvas');
+        const particleCtx = particleCanvas.getContext('2d');
+        const fireworksCanvas = document.getElementById('fireworksCanvas');
+        const fireworksCtx = fireworksCanvas.getContext('2d');
+        const rainCanvas = document.getElementById('rainCanvas');
+        const rainCtx = rainCanvas.getContext('2d');
+
+        function resizeCanvas() {
+            particleCanvas.width = window.innerWidth;
+            particleCanvas.height = window.innerHeight;
+            fireworksCanvas.width = window.innerWidth;
+            fireworksCanvas.height = window.innerHeight;
+            rainCanvas.width = window.innerWidth;
+            rainCanvas.height = window.innerHeight;
+        }
+        
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        // 粒子类
+        class Particle {
+            constructor(x, y, targetX, targetY, color) {
+                this.x = x;
+                this.y = y;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.vx = 0;
+                this.vy = 0;
+                this.color = color;
+                this.size = Math.random() * 3 + 1;
+                this.ease = Math.random() * 0.05 + 0.02;
+            }
+            
+            update() {
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                this.vx += dx * this.ease;
+                this.vy += dy * this.ease;
+                this.vx *= 0.9;
+                this.vy *= 0.9;
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+            
+            draw() {
+                particleCtx.beginPath();
+                particleCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                particleCtx.fillStyle = this.color;
+                particleCtx.fill();
+            }
+        }
+        
+        // 烟火粒子类
+        class FireworkParticle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.color = color;
+                this.size = Math.random() * 3 + 1;
+                this.life = 1;
+                this.decay = Math.random() * 0.02 + 0.01;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1;
+                this.life -= this.decay;
+            }
+
+            draw() {
+                fireworksCtx.beginPath();
+                fireworksCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                fireworksCtx.fillStyle = this.color;
+                fireworksCtx.globalAlpha = this.life;
+                fireworksCtx.fill();
+                fireworksCtx.globalAlpha = 1;
+            }
+        }
+
+        // 祝福雨粒子类
+        class BlessingRainParticle {
+            constructor() {
+                this.reset();
+                this.y = Math.random() * window.innerHeight;
+            }
+
+            reset() {
+                this.x = Math.random() * window.innerWidth;
+                this.y = -50;
+                this.speed = Math.random() * 3 + 2;
+                this.text = this.getRandomText();
+                this.color = this.getRandomColor();
+                this.size = Math.random() * 20 + 14;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.1;
+            }
+
+            getRandomText() {
+                const texts = ['福', '吉', '运', '喜', '乐', '吉', '财', '福', '祥', '顺'];
+                return texts[Math.floor(Math.random() * texts.length)];
+            }
+
+            getRandomColor() {
+                const colors = ['#FFD700', '#FF6B6B', '#4ECDC4', '#95E1D3', '#FF69B4', '#87CEEB', '#FFA500', '#98D8C8', '#F7DC6F', '#BB8FCE'];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+
+            update() {
+                this.y += this.speed;
+                this.rotation += this.rotationSpeed;
+
+                if (this.y > window.innerHeight + 50) {
+                    this.reset();
+                }
+            }
+
+            draw() {
+                rainCtx.save();
+                rainCtx.translate(this.x, this.y);
+                rainCtx.rotate(this.rotation);
+                rainCtx.font = `bold ${this.size}px Microsoft YaHei`;
+                rainCtx.fillStyle = this.color;
+                rainCtx.textAlign = 'center';
+                rainCtx.textBaseline = 'middle';
+                rainCtx.shadowColor = this.color;
+                rainCtx.shadowBlur = 10;
+                rainCtx.fillText(this.text, 0, 0);
+                rainCtx.restore();
+            }
+        }
+        
+        // 创建文字粒子
+        function createTextParticles(text) {
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = window.innerWidth;
+            tempCanvas.height = window.innerHeight;
+            
+            const fontSize = Math.min(80, window.innerWidth / text.length * 1.5);
+            tempCtx.font = `bold ${fontSize}px Microsoft YaHei`;
+            tempCtx.fillStyle = 'white';
+            tempCtx.textAlign = 'center';
+            tempCtx.textBaseline = 'middle';
+            tempCtx.fillText(text, tempCanvas.width / 2, tempCanvas.height / 2);
+            
+            const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            const data = imageData.data;
+            
+            currentParticles = [];
+            
+            const gap = 4;
+            for (let y = 0; y < tempCanvas.height; y += gap) {
+                for (let x = 0; x < tempCanvas.width; x += gap) {
+                    const index = (y * tempCanvas.width + x) * 4;
+                    if (data[index + 3] > 128) {
+                        const colors = ['#FFD700', '#FF6B6B', '#4ECDC4', '#95E1D3', '#FF69B4', '#87CEEB', '#FFA500'];
+                        const color = colors[Math.floor(Math.random() * colors.length)];
+                        const particle = new Particle(
+                            Math.random() * window.innerWidth,
+                            Math.random() * window.innerHeight,
+                            x,
+                            y,
+                            color
+                        );
+                        currentParticles.push(particle);
+                    }
+                }
+            }
+        }
+        
+        // 创建烟火
+        function createFirework(x, y) {
+            const colors = ['#FF0000', '#FF7F00', '#FFFF00', '#00FF00', '#0000FF', '#4B0082', '#9400D3', '#FF1493', '#00CED1'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            
+            for (let i = 0; i < 100; i++) {
+                fireworks.push(new FireworkParticle(x, y, color));
+            }
+        }
+        
+        // 随机创建烟火
+        function randomFirework() {
+            if (!isFinalPhase && Math.random() < 0.03) {
+                const x = Math.random() * window.innerWidth;
+                const y = Math.random() * window.innerHeight * 0.6;
+                createFirework(x, y);
+            }
+        }
+        
+        // 切换消息
+        function switchMessage() {
+            if (currentMessageIndex < messages.length - 1) {
+                currentMessageIndex++;
+                createTextParticles(messages[currentMessageIndex]);
+            } else {
+                // 所有祝福语展示完成，进入最终阶段
+                enterFinalPhase();
+            }
+        }
+
+        // 进入最终阶段
+        function enterFinalPhase() {
+            isFinalPhase = true;
+            clearInterval(switchInterval);
+
+            // 清除当前粒子
+            currentParticles = [];
+
+            // 隐藏标题
+            const title = document.getElementById('mainTitle');
+            if (title) {
+                title.classList.add('hidden');
+            }
+
+            // 延迟后显示最终祝福语
+            setTimeout(() => {
+                createFinalParticles();
+                startBlessingRain();
+
+                // 5秒后跳转到指定页面
+                setTimeout(() => {
+                    window.location.href = 'https://eyyshdgdgdgdh.github.io/2026yuandankl1/';
+                }, 5000);
+            }, 1000);
+        }
+
+        // 创建最终粒子文字
+        function createFinalParticles() {
+            const text = "元旦快乐！";
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = window.innerWidth;
+            tempCanvas.height = window.innerHeight;
+
+            const fontSize = Math.min(150, window.innerWidth / text.length * 2);
+            tempCtx.font = `bold ${fontSize}px Microsoft YaHei`;
+            tempCtx.fillStyle = 'white';
+            tempCtx.textAlign = 'center';
+            tempCtx.textBaseline = 'middle';
+            tempCtx.fillText(text, tempCanvas.width / 2, tempCanvas.height / 2);
+
+            const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            const data = imageData.data;
+
+            currentParticles = [];
+
+            const gap = 3;
+            for (let y = 0; y < tempCanvas.height; y += gap) {
+                for (let x = 0; x < tempCanvas.width; x += gap) {
+                    const index = (y * tempCanvas.width + x) * 4;
+                    if (data[index + 3] > 128) {
+                        const colors = ['#FFD700', '#FF6B6B', '#4ECDC4', '#95E1D3', '#FF69B4', '#87CEEB', '#FFA500', '#98D8C8', '#F7DC6F', '#BB8FCE'];
+                        const color = colors[Math.floor(Math.random() * colors.length)];
+                        const particle = new Particle(
+                            Math.random() * window.innerWidth,
+                            Math.random() * window.innerHeight,
+                            x,
+                            y,
+                            color
+                        );
+                        currentParticles.push(particle);
+                    }
+                }
+            }
+        }
+
+        // 开始祝福雨
+        function startBlessingRain() {
+            for (let i = 0; i < 50; i++) {
+                blessingRain.push(new BlessingRainParticle());
+            }
+        }
+        
+        // 动画循环
+        function animate() {
+            // 清除画布
+            particleCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+            fireworksCtx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+            rainCtx.clearRect(0, 0, rainCanvas.width, rainCanvas.height);
+
+            // 更新和绘制文字粒子
+            currentParticles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+
+            // 更新和绘制烟火粒子
+            fireworks = fireworks.filter(particle => particle.life > 0);
+            fireworks.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+
+            // 更新和绘制祝福雨
+            blessingRain.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+
+            // 随机创建烟火
+            randomFirework();
+
+            requestAnimationFrame(animate);
+        }
+        
+        // 初始化
+        function init() {
+            createTextParticles(messages[currentMessageIndex]);
+            switchInterval = setInterval(switchMessage, 4000);
+            animate();
+        }
+        
+        init();
+
+        // 横屏提示逻辑
+        const orientationTip = document.getElementById('orientationTip');
+        let tipTimer = null;
+
+        function checkOrientation() {
+            const isMobile = window.innerWidth < 768;
+            const isPortrait = window.innerHeight > window.innerWidth;
+
+            if (isMobile && isPortrait) {
+                orientationTip.classList.remove('hidden');
+                // 3秒后自动隐藏提示
+                if (tipTimer) clearTimeout(tipTimer);
+                tipTimer = setTimeout(() => {
+                    orientationTip.classList.add('hidden');
+                }, 3000);
+            } else {
+                orientationTip.classList.add('hidden');
+                if (tipTimer) clearTimeout(tipTimer);
+            }
+        }
+
+        // 初始检查
+        setTimeout(checkOrientation, 500);
+
+        // 监听屏幕旋转和尺寸变化
+        window.addEventListener('resize', checkOrientation);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(checkOrientation, 300);
+        });
+
+        // 点击提示框也可以关闭
+        orientationTip.addEventListener('click', () => {
+            orientationTip.classList.add('hidden');
+            if (tipTimer) clearTimeout(tipTimer);
+        });
+
+        // 点击创建烟火
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.orientation-tip')) {
+                createFirework(e.clientX, e.clientY);
+            }
+        });
+    </script>
+</body>
+</html>
